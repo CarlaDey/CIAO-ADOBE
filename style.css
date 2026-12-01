@@ -85,4 +85,53 @@ input[type="text"] {
     text-align: center;
 }
 
+@media (max-width: 600px) {
+    body {
+        padding: 16px;
+    }
+
+    .input {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+        width: 100%;
+        padding: 10px 0;
+    }
+
+    input[type="text"] {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+        margin-right: 0;
+        font-size: 16px;
+    }
+
+    #customBtn {
+        flex: 0 0 auto;
+        margin: 0;
+        padding: 8px 14px;
+    }
+
+    #error {
+        height: auto;
+        min-height: 1.25em;
+    }
+
+    #controls {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        margin: 28px 0 20px;
+    }
+
+    #controls button {
+        margin: 0;
+    }
+
+    #output {
+        font-size: clamp(1.6rem, 6vw, 2.5rem);
+        line-height: 1.25;
+    }
+}
 
