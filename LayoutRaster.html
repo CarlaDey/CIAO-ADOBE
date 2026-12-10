@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zufalls-Raster</title>
+<style>
+:root{
+  --ink:#141413;
+  --ink-soft:#42423e;
+  --paper:#ffffff;
+  --panel:#f7f7f4;
+  --card:#ffffff;
+  --stage:#ecece7;
+  --line:#e2e2dc;
+  --line-strong:#141413;
+  --mute:#6e6e68;
+  --accent:#ff4f1f;
+  --accent-tint:rgba(255,79,31,.08);
+  --badge-title:#141413;
+  --badge-img:#2563eb;
+  --badge-txt:#0d9488;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  font:13px/1.45 var(--sans);color:var(--ink);background:var(--panel);
+  display:grid;grid-template-columns:348px 1fr;-webkit-font-smoothing:antialiased;
+}
+button,input[type=number]{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line-strong);border-radius:6px}
+button{cursor:pointer;transition:background .14s ease,border-color .14s ease,color .14s ease,transform .08s ease}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Linke Steuerleiste — Gestaltgesetz der Nähe & Geschlossenheit */
+aside{
+  display:flex;flex-direction:column;gap:12px;
+  border-right:1px solid var(--line);height:100dvh;overflow:auto;
+  background:var(--panel);padding:16px 16px 0;
+}
+header{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:16px 18px;box-shadow:0 1px 2px rgba(17,17,17,.04);
+}
+.brand-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.015em;display:flex;align-items:center;gap:9px}
+.brand-mark{
+  width:18px;height:18px;border-radius:4px;background:var(--accent);
+  display:inline-grid;place-items:center;flex:0 0 auto;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);
+}
+.brand-mark::after{
+  content:"";width:8px;height:8px;border-radius:1.5px;background:#fff;
+}
+.pill-hint{
+  font:500 10px var(--mono);letter-spacing:.05em;text-transform:uppercase;
+  color:var(--mute);background:var(--panel);border:1px solid var(--line);
+  padding:2px 7px;border-radius:999px;
+}
+header p{margin:6px 0 0;color:var(--mute);font-size:12px;line-height:1.45}
+
+section{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:13px 16px;box-shadow:0 1px 2px rgba(17,17,17,.03);
+}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.lbl{font:600 10.5px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:6px}
+.lbl-num{color:var(--accent);font-weight:700}
+
+.reset-btn{
+  border:1px solid var(--line);background:var(--panel);border-radius:5px;
+  font:500 10.5px var(--mono);color:var(--mute);padding:2px 7px;
+  line-height:1.35;letter-spacing:.02em;
+}
+.reset-btn:hover:not(:disabled){
+  border-color:var(--ink);background:var(--card);color:var(--ink);
+}
+.reset-btn:disabled{
+  opacity:.38;cursor:default;background:transparent;color:var(--mute);
+}
+
+/* 01 Seitenverhältnis */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.fmt{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  padding:9px 6px;text-align:center;border-color:var(--line);background:var(--panel);
+}
+.fmt:hover{border-color:var(--ink);background:var(--card)}
+.fmt .icw{height:22px;display:grid;place-items:center}
+.fmt .ic{border:1.5px solid currentColor;border-radius:2px;display:block}
+.fmt b{display:block;font:600 11.5px var(--mono);letter-spacing:.02em}
+.fmt[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 2px 6px rgba(17,17,17,.14)}
+
+.custom-dim{
+  display:grid;grid-template-columns:1fr auto 1fr;gap:7px;align-items:center;
+  margin-top:10px;padding-top:10px;border-top:1px solid var(--line);
+}
+.custom-dim.hidden{display:none}
+.dim-field{
+  display:flex;align-items:center;border:1px solid var(--line);border-radius:6px;
+  padding:0 8px;height:32px;background:var(--panel);
+}
+.dim-field:focus-within{border-color:var(--ink);background:var(--card)}
+.dim-field span{font:600 10px var(--mono);color:var(--mute);margin-right:5px}
+.dim-field input{border:0;width:100%;font:12px var(--mono);text-align:right;padding:0;outline:none;background:transparent}
+.dim-field input::-webkit-inner-spin-button{opacity:.5}
+
+/* 02 Elemente — Farbkodierte Gestalt-Punkte (Ähnlichkeit) */
+.row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:5px 0;border-bottom:1px solid #f0f0eb;
+}
+.row:last-child{border-bottom:0;padding-bottom:0}
+.elem-name{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:2px;flex:0 0 auto;display:inline-block}
+.dot-title{background:var(--badge-title)}
+.dot-img{background:var(--badge-img)}
+.dot-txt{background:var(--badge-txt)}
+
+.step{display:flex;align-items:center}
+.step button{
+  width:28px;height:28px;padding:0;font:600 14px/1 var(--mono);
+  border-color:var(--line);background:var(--panel);border-radius:6px 0 0 6px;
+}
+.step button:last-child{border-radius:0 6px 6px 0}
+.step button:hover:not(:disabled){border-color:var(--ink);background:var(--card)}
+.step output{
+  width:36px;height:28px;display:grid;place-items:center;font:600 12px var(--mono);
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--card);
+}
+.step button:disabled{opacity:.32;cursor:not-allowed}
+
+/* 03 Raster & Rand */
+.margin-wrap{margin-top:9px;padding-top:10px;border-top:1px solid var(--line)}
+.margin-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.margin-top span{font-size:12.5px}
+.margin-val{display:flex;align-items:center;gap:4px;font:11px var(--mono);color:var(--mute)}
+.margin-val input{
+  width:56px;height:26px;padding:0 6px;font:600 11.5px var(--mono);text-align:right;
+  border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);
+}
+.margin-val input:focus{border-color:var(--ink);background:var(--card)}
+.rng{
+  -webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;cursor:pointer;margin:0;display:block;
+}
+.rng::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--line)}
+.rng::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;
+  background:var(--ink);border:2px solid #fff;box-shadow:0 0 0 1px var(--ink);
+  margin-top:-5.5px;transition:background .12s ease,transform .12s ease;
+}
+.rng:hover::-webkit-slider-thumb{background:var(--accent);box-shadow:0 0 0 1px var(--accent);transform:scale(1.08)}
+.rng::-moz-range-track{height:4px;border-radius:999px;background:var(--line)}
+.rng::-moz-range-thumb{
+  width:15px;height:15px;border-radius:50%;background:var(--ink);
+  border:2px solid #fff;box-shadow:0 0 0 1px var(--ink);
+}
+.rng:hover::-moz-range-thumb{background:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+
+.chk{
+  display:flex;align-items:center;gap:10px;cursor:pointer;
+  padding:8px 0 1px;margin-top:4px;user-select:none;font-size:12.5px;
+}
+.chk input{
+  appearance:none;-webkit-appearance:none;width:17px;height:17px;margin:0;
+  border:1px solid var(--line-strong);border-radius:4px;background:#fff;
+  display:grid;place-content:center;cursor:pointer;flex:0 0 auto;
+}
+.chk input:checked{background:var(--ink);border-color:var(--ink)}
+.chk input:checked::after{content:"";width:7px;height:7px;border-radius:1.5px;background:var(--accent)}
+
+/* 04 Stil — Visuelle Mini-Vorschau pro Stil */
+.sty{
+  display:grid;grid-template-columns:42px 1fr;align-items:center;gap:11px;
+  width:100%;text-align:left;padding:9px 11px;margin-bottom:7px;
+  border-color:var(--line);background:var(--panel);
+}
+.sty:last-child{margin-bottom:0}
+.sty:hover{border-color:var(--ink);background:var(--card)}
+.sty b{display:block;font-weight:600;font-size:12.5px}
+.sty small{display:block;font-size:11px;opacity:.68;line-height:1.35;margin-top:1px}
+.sty[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 2px 6px rgba(17,17,17,.14)}
+
+.mini-thumb{
+  width:42px;height:34px;border-radius:5px;border:1px solid rgba(0,0,0,.14);
+  background:#fff;padding:4px;display:grid;gap:2.5px;flex:0 0 auto;
+}
+.sty[aria-pressed=true] .mini-thumb{background:#222220;border-color:rgba(255,255,255,.22)}
+.thumb-bal{grid-template-columns:1fr 1fr;grid-template-rows:9px 1fr}
+.thumb-bal i:nth-child(1){grid-column:1/-1;background:var(--accent);border-radius:1.5px;display:block}
+.thumb-bal i:nth-child(2){background:#9ca3af;border-radius:1.5px;display:block}
+.thumb-bal i:nth-child(3){background:#d1d5db;border-radius:1.5px;display:block}
+.sty[aria-pressed=true] .thumb-bal i:nth-child(2){background:#71717a}
+.sty[aria-pressed=true] .thumb-bal i:nth-child(3){background:#52525b}
+
+.thumb-bold{grid-template-columns:1.25fr .75fr;grid-template-rows:1fr 1fr}
+.thumb-bold i:nth-child(1){grid-row:1/-1;background:#9ca3af;border-radius:1.5px;display:block}
+.thumb-bold i:nth-child(2){background:var(--accent);border-radius:1.5px;display:block}
+.thumb-bold i:nth-child(3){background:#d1d5db;border-radius:1.5px;display:block}
+.sty[aria-pressed=true] .thumb-bold i:nth-child(1){background:#71717a}
+.sty[aria-pressed=true] .thumb-bold i:nth-child(3){background:#52525b}
+
+/* Sticky Aktionsbereich am Boden */
+.foot{
+  margin-top:auto;position:sticky;bottom:0;
+  background:var(--panel);padding:12px 0 16px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.foot-box{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:11px;display:flex;flex-direction:column;gap:8px;
+  box-shadow:0 -4px 14px rgba(17,17,17,.04);
+}
+.roll{
+  height:48px;background:var(--ink);color:#fff;border-color:var(--ink);border-radius:7px;
+  font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;
+}
+.roll:hover{background:var(--accent);border-color:var(--accent)}
+.roll:active{transform:translateY(1px)}
+.roll kbd{
+  font:500 10px var(--mono);letter-spacing:.05em;
+  border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:3px 6px;text-transform:uppercase;
+}
+.exp{
+  height:36px;font-weight:600;font-size:12.5px;border-radius:7px;
+  border-color:var(--line);background:var(--panel);
+}
+.exp:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+.meta{
+  display:flex;justify-content:space-between;align-items:center;
+  font:11px var(--mono);color:var(--mute);gap:8px;padding:2px 2px 0;
+}
+.meta b{color:var(--accent);font-weight:600}
+.hist-nav{display:flex;align-items:center;gap:6px}
+.hist-btn{
+  border:1px solid var(--line);background:var(--panel);border-radius:5px;
+  font:500 11px var(--mono);color:var(--ink);padding:3px 8px;text-decoration:none;
+}
+.hist-btn:disabled{opacity:.35;cursor:default;background:transparent;color:var(--mute)}
+.hist-btn:hover:not(:disabled){border-color:var(--ink);background:var(--card);color:var(--ink)}
+
+/* Hauptbühne — Figur-Grund-Kontrast & anschauliche Legende */
+main{
+  position:relative;height:100dvh;overflow:hidden;display:grid;place-items:center;
+  background:var(--stage);
+  background-image:radial-gradient(rgba(20,20,19,.16) 1px,transparent 1px);
+  background-size:20px 20px;
+}
+.hud-top{
+  position:absolute;left:20px;right:20px;top:16px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  pointer-events:none;z-index:2;
+}
+.tag{
+  pointer-events:auto;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:999px;padding:6px 13px;
+  font:500 11px var(--mono);letter-spacing:.04em;color:var(--mute);text-transform:uppercase;
+  box-shadow:0 2px 8px rgba(17,17,17,.05);
+}
+.tag b{color:var(--ink);font-weight:700}
+
+.legend{
+  pointer-events:auto;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+  display:flex;align-items:center;gap:12px;
+  font:500 10.5px var(--mono);color:var(--ink-soft);
+  box-shadow:0 2px 8px rgba(17,17,17,.05);
+}
+.legend-item{display:flex;align-items:center;gap:5px}
+
+#board{line-height:0}
+#board svg{
+  display:block;border-radius:2px;
+  box-shadow:0 0 0 1px rgba(17,17,17,.85),0 24px 48px -24px rgba(17,17,17,.38);
+  animation:in .18s ease-out;
+}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#board svg{animation:none}}
+
+.toast{
+  position:absolute;bottom:18px;left:50%;transform:translateX(-50%);
+  background:var(--ink);color:#fff;font:500 11px var(--mono);
+  padding:8px 14px;border-radius:999px;opacity:0;transition:opacity .2s;
+  pointer-events:none;letter-spacing:.05em;box-shadow:0 6px 18px rgba(17,17,17,.2);
+}
+.toast.on{opacity:1}
+
+@media (max-width:860px){
+  .legend{display:none}
+}
+@media (max-width:760px){
+  body{grid-template-columns:1fr;height:auto;min-height:100%}
+  main{height:58dvh;order:1}
+  aside{order:2;height:auto;border-right:0;border-top:1px solid var(--line);padding:12px 12px 0}
+  .hud-top{top:10px;left:12px;right:12px}
+  .tag{padding:5px 10px;font-size:10px}
+}
+</style>
+</head>
+<body>
+
+<aside>
+  <header>
+    <div class="brand-row">
+      <h1><span class="brand-mark" aria-hidden="true"></span>Zufalls-Raster</h1>
+      <span class="pill-hint">Layout-Skizze</span>
+    </div>
+    <p>Gegen das leere Blatt: Raster- und Kompositionsideen per Knopfdruck.</p>
+  </header>
+
+  <section>
+    <div class="sec-head">
+      <div class="lbl"><span class="lbl-num">01</span> Seitenverhältnis</div>
+    </div>
+    <div class="seg" id="formats"></div>
+    <div class="custom-dim hidden" id="customDim">
+      <label class="dim-field"><span>B</span><input type="number" id="inpW" min="200" max="6000" step="10" value="1080"></label>
+      <span style="font:600 11px var(--mono);color:var(--mute)">×</span>
+      <label class="dim-field"><span>H</span><input type="number" id="inpH" min="200" max="6000" step="10" value="1350"></label>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div class="lbl"><span class="lbl-num">02</span> Elemente</div>
+    </div>
+    <div class="row">
+      <span class="elem-name"><i class="dot dot-title" aria-hidden="true"></i>Überschriften</span>
+      <div class="step" data-k="titles" data-min="0" data-max="3">
+        <button type="button" data-d="-1" aria-label="Weniger Überschriften">−</button>
+        <output>01</output>
+        <button type="button" data-d="1" aria-label="Mehr Überschriften">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="elem-name"><i class="dot dot-img" aria-hidden="true"></i>Bild-Blöcke</span>
+      <div class="step" data-k="imgs" data-min="0" data-max="5">
+        <button type="button" data-d="-1" aria-label="Weniger Bild-Blöcke">−</button>
+        <output>02</output>
+        <button type="button" data-d="1" aria-label="Mehr Bild-Blöcke">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="elem-name"><i class="dot dot-txt" aria-hidden="true"></i>Text-Blöcke</span>
+      <div class="step" data-k="txts" data-min="0" data-max="6">
+        <button type="button" data-d="-1" aria-label="Weniger Text-Blöcke">−</button>
+        <output>03</output>
+        <button type="button" data-d="1" aria-label="Mehr Text-Blöcke">+</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div class="lbl"><span class="lbl-num">03</span> Raster</div>
+      <button type="button" class="reset-btn" id="resetGrid" title="Spalten, Zeilen und Rand auf Standard (12×12, 50px) zurücksetzen">Zurücksetzen</button>
+    </div>
+    <div class="row">
+      <span class="elem-name">Spalten</span>
+      <div class="step" data-k="cols" data-min="4" data-max="24">
+        <button type="button" data-d="-1" aria-label="Weniger Spalten">−</button>
+        <output>12</output>
+        <button type="button" data-d="1" aria-label="Mehr Spalten">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="elem-name">Zeilen</span>
+      <div class="step" data-k="rows" data-min="4" data-max="24">
+        <button type="button" data-d="-1" aria-label="Weniger Zeilen">−</button>
+        <output>12</output>
+        <button type="button" data-d="1" aria-label="Mehr Zeilen">+</button>
+      </div>
+    </div>
+    <div class="margin-wrap">
+      <div class="margin-top">
+        <span>Rand</span>
+        <div class="margin-val">
+          <input type="number" id="inpMargin" min="0" max="400" step="2" value="50" aria-label="Rand in Pixeln">
+          <span>px</span>
+        </div>
+      </div>
+      <input type="range" class="rng" id="rngMargin" min="0" max="300" step="2" value="50" aria-label="Rand-Regler">
+    </div>
+    <label class="chk"><input type="checkbox" id="chkGrid"> <span id="gridLbl">12 × 12 Raster einblenden</span></label>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div class="lbl"><span class="lbl-num">04</span> Stil</div>
+    </div>
+    <button type="button" class="sty" data-s="balanced">
+      <span class="mini-thumb thumb-bal" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span><b>Ausgewogen</b><small>Klassisches Spaltenraster, saubere Abstände</small></span>
+    </button>
+    <button type="button" class="sty" data-s="bold">
+      <span class="mini-thumb thumb-bold" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span><b>Mutig / Asymmetrisch</b><small>Größenkontrast, Versatz, Überlappung</small></span>
+    </button>
+  </section>
+
+  <div class="foot">
+    <div class="foot-box">
+      <button type="button" class="roll" id="roll"><span>Neu würfeln</span><kbd>Leertaste</kbd></button>
+      <button type="button" class="exp" id="export">Als SVG speichern</button>
+      <div class="meta">
+        <span>SEED <b id="seed">------</b></span>
+        <span class="hist-nav">
+          <button type="button" class="hist-btn" id="back" title="Vorheriges Layout (←)">← zurück</button>
+          <button type="button" class="hist-btn" id="fwd" title="Nächstes Layout (→)">vor →</button>
+        </span>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<main id="stage">
+  <div class="hud-top">
+    <div class="tag" id="tag"></div>
+    <div class="legend" aria-label="Element-Legende">
+      <span class="legend-item"><i class="dot dot-title" aria-hidden="true"></i>Titel</span>
+      <span class="legend-item"><i class="dot dot-img" aria-hidden="true"></i>Bild</span>
+      <span class="legend-item"><i class="dot dot-txt" aria-hidden="true"></i>Text</span>
+    </div>
+  </div>
+  <div id="board"></div>
+  <div class="toast" id="toast"></div>
+</main>
+
+<script>
+'use strict';
+
+/* ---------- Formate & Hilfsfunktionen ---------- */
+const FORMATS = {
+  '3:4':    { w: 900,  h: 1200, label: '3:4' },
+  '9:16':   { w: 900,  h: 1600, label: '9:16' },
+  '1:1':    { w: 1000, h: 1000, label: '1:1' },
+  '16:9':   { w: 1600, h: 900,  label: '16:9' },
+  '4:5':    { w: 1080, h: 1350, label: '4:5' },
+  'custom': { w: 1080, h: 1350, label: 'Custom' }
+};
+
+const DEFAULT_GRID = { cols: 12, rows: 12, margin: 50 };
+
+const $ = s => document.querySelector(s);
+const state = {
+  format: '3:4',
+  customW: 1080,
+  customH: 1350,
+  titles: 1,
+  imgs: 2,
+  txts: 3,
+  cols: DEFAULT_GRID.cols,
+  rows: DEFAULT_GRID.rows,
+  margin: DEFAULT_GRID.margin,
+  style: 'balanced',
+  grid: false,
+  seed: 0,
+  blocks: []
+};
+
+/* Verlauf für Vorheriges / Nächstes Layout (inkl. Settings-Snapshot pro Schritt) */
+const MAX_HIST = 80;
+const history = [];
+let histIdx = -1;
+
+function snapshot() {
+  return {
+    format: state.format,
+    customW: state.customW,
+    customH: state.customH,
+    titles: state.titles,
+    imgs: state.imgs,
+    txts: state.txts,
+    cols: state.cols,
+    rows: state.rows,
+    margin: state.margin,
+    style: state.style,
+    seed: state.seed
+  };
+}
+
+function applySnapshot(snap) {
+  state.format = snap.format;
+  state.customW = snap.customW;
+  state.customH = snap.customH;
+  state.titles = snap.titles;
+  state.imgs = snap.imgs;
+  state.txts = snap.txts;
+  state.cols = snap.cols;
+  state.rows = snap.rows;
+  state.margin = snap.margin;
+  state.style = snap.style;
+  state.seed = snap.seed;
+  $('#inpW').value = state.customW;
+  $('#inpH').value = state.customH;
+}
+
+function recordHistory() {
+  const snap = snapshot();
+  if (histIdx >= 0 && histIdx < history.length - 1) {
+    history.splice(histIdx + 1);
+  }
+  const cur = history[histIdx];
+  if (cur && JSON.stringify(cur) === JSON.stringify(snap)) return;
+  history.push(snap);
+  if (history.length > MAX_HIST) {
+    history.shift();
+  }
+  histIdx = history.length - 1;
+}
+
+const newSeed = () => 1 + Math.floor(Math.random() * 0xFFFFFE);
+const hex = n => n.toString(16).toUpperCase().padStart(6, '0');
+function mulberry(a) {
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const int = (rnd, n) => Math.floor(rnd() * Math.max(1, n));
+const pick = (rnd, a) => a[int(rnd, a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const f = n => Math.round(n * 10) / 10;
+const pad2 = n => String(n).padStart(2, '0');
+
+function gcd(a, b) {
+  a = Math.abs(Math.round(a)); b = Math.abs(Math.round(b));
+  while (b) { const t = b; b = a % b; a = t; }
+  return a || 1;
+}
+function formatRatio(w, h) {
+  if (state.format !== 'custom') return FORMATS[state.format].label;
+  const d = gcd(w, h);
+  const rw = w / d, rh = h / d;
+  return (rw <= 32 && rh <= 32) ? `${rw}:${rh}` : (w / h).toFixed(2) + ':1';
+}
+
+function getDimensions() {
+  if (state.format === 'custom') {
+    return { W: clamp(state.customW || 1000, 200, 6000), H: clamp(state.customH || 1000, 200, 6000) };
+  }
+  const fm = FORMATS[state.format];
+  return { W: fm.w, H: fm.h };
+}
+
+/* ---------- Geometrie & Typo-Skalierung (inkl. Mobile/Hochformat-Korrektur) ---------- */
+function geom() {
+  const { W, H } = getDimensions();
+  const C = state.cols, R = state.rows;
+  const s = Math.min(W, H);
+  const asp = W / H;
+
+  const portraitBoost = asp < 0.85 ? clamp(Math.pow(0.85 / asp, 0.52), 1, 1.65) : 1;
+  const areaRef = Math.sqrt(W * H);
+  const typoBase = Math.max(s, areaRef * 0.85) * portraitBoost;
+
+  const maxMargin = Math.max(0, Math.floor(Math.min(W, H) * 0.42));
+  const m = clamp(state.margin, 0, maxMargin);
+  const g = Math.max(4, Math.round(s * (12 / Math.max(C, R)) * 0.016));
+
+  return {
+    W, H, C, R, m, g, portraitBoost,
+    cw: (W - 2 * m - (C - 1) * g) / C,
+    ch: (H - 2 * m - (R - 1) * g) / R,
+    fs: Math.max(11, Math.round(typoBase * 0.0155)),
+    step: Math.max(16, Math.round(typoBase * 0.024)),
+    lineThick: Math.max(2, Math.round(typoBase * 0.0024))
+  };
+}
+
+function px(G, b) {
+  let x = G.m + b.c * (G.cw + G.g), y = G.m + b.r * (G.ch + G.g);
+  let w = b.w * G.cw + (b.w - 1) * G.g, h = b.h * G.ch + (b.h - 1) * G.g;
+  const bl = b.bleed;
+  if (bl) {
+    if (bl.l) { w += x; x = 0; }
+    if (bl.r) { w = G.W - x; }
+    if (bl.t) { h += y; y = 0; }
+    if (bl.b) { h = G.H - y; }
+  }
+  return { x, y, w, h };
+}
+
+/* ---------- Hilfsfunktionen im variablen C × R Rasterraum ---------- */
+const ov = (a, b) =>
+  Math.max(0, Math.min(a.c + a.w, b.c + b.w) - Math.max(a.c, b.c)) *
+  Math.max(0, Math.min(a.r + a.h, b.r + b.h) - Math.max(a.r, b.r));
+const area = b => b.w * b.h;
+const aligned = (b, o) => b.c === o.c || b.c + b.w === o.c + o.w || b.r === o.r || b.r + b.h === o.r + o.h;
+const onEdge = (b, G) => b.c === 0 || b.c + b.w === G.C || b.r === 0 || b.r + b.h === G.R;
+function bleedFor(b, rnd, p, G) {
+  if (!onEdge(b, G) || rnd() >= p) return null;
+  return { l: b.c === 0, r: b.c + b.w === G.C, t: b.r === 0, b: b.r + b.h === G.R };
+}
+
+/* ---------- Block-Konstruktoren ---------- */
+const mkTitle = (b, rnd, rank = 0) => ({
+  type: 'title', ...b, rank,
+  n: rank === 0
+    ? (b.h >= 4 ? (rnd() < .5 ? 2 : 3) : b.h >= 3 ? (rnd() < .5 ? 1 : 2) : (rnd() < .7 ? 1 : 2))
+    : (b.h >= 2 && rnd() < .35 ? 2 : 1),
+  tail: .45 + rnd() * .4
+});
+const mkImage = b => ({ type: 'image', ...b, bleed: null });
+const mkText = (b, rnd) => ({
+  type: 'text', ...b, filled: false,
+  maxLines: 4 + int(rnd, 7),
+  rag: Array.from({ length: 36 }, () => rnd()),
+  tails: [.35 + rnd() * .4, .35 + rnd() * .4, .35 + rnd() * .4]
+});
+
+function number(blocks) {
+  ['title', 'image', 'text'].forEach(t => {
+    const list = blocks.filter(b => b.type === t);
+    if (t === 'title') list.sort((a, b) => a.rank - b.rank || a.r - b.r || a.c - b.c);
+    else list.sort((a, b) => a.r - b.r || a.c - b.c);
+    list.forEach((b, i) => b.idx = i + 1);
+  });
+}
+
+/* ---------- Stil „Ausgewogen“: rekursive Rasterteilung ---------- */
+function partition(rect, n, rnd, G, minW, minH) {
+  if (n <= 0) return [];
+  if (n === 1) return [rect];
+  const cap = Math.floor(rect.w / minW) * Math.floor(rect.h / minH);
+  if (cap < n) return null;
+
+  const wide = rect.w * G.cw >= rect.h * G.ch;
+  const axes = rnd() < (wide ? .75 : .25) ? ['v', 'h'] : ['h', 'v'];
+  for (const ax of axes) {
+    const size = ax === 'v' ? rect.w : rect.h;
+    const minS = ax === 'v' ? minW : minH;
+    if (size < minS * 2) continue;
+    for (let k = 0; k < 10; k++) {
+      const a = clamp(Math.round(n * (.35 + rnd() * .3)), 1, n - 1);
+      const p = a / n + (rnd() - .5) * .14;
+      const s = clamp(Math.round(size * p), minS, size - minS);
+      const A = ax === 'v' ? { c: rect.c, r: rect.r, w: s, h: rect.h } : { c: rect.c, r: rect.r, w: rect.w, h: s };
+      const B = ax === 'v' ? { c: rect.c + s, r: rect.r, w: rect.w - s, h: rect.h } : { c: rect.c, r: rect.r + s, w: rect.w, h: rect.h - s };
+      const capA = Math.floor(A.w / minW) * Math.floor(A.h / minH);
+      const capB = Math.floor(B.w / minW) * Math.floor(B.h / minH);
+      if (capA < a || capB < n - a) continue;
+      const la = partition(A, a, rnd, G, minW, minH); if (!la) continue;
+      const lb = partition(B, n - a, rnd, G, minW, minH); if (!lb) continue;
+      return la.concat(lb);
+    }
+  }
+  return null;
+}
+
+function genBalanced(rnd, G) {
+  const { C, R } = G;
+  const nH = state.titles, nI = state.imgs, nT = state.txts;
+  const blocks = [];
+  let region = { c: 0, r: 0, w: C, h: R };
+
+  if (nH >= 1) {
+    const baseH = Math.max(1, Math.round(R * (rnd() < .4 ? .24 : .17)));
+    const hh = clamp(baseH, 1, Math.max(1, Math.floor(R * 0.35)));
+    const tw = rnd() < .65 ? C : clamp(Math.round(C * (.68 + rnd() * .2)), 2, C);
+    const bottom = rnd() < .18;
+    blocks.push(mkTitle({ c: 0, r: bottom ? R - hh : 0, w: tw, h: hh }, rnd, 0));
+    region = bottom ? { c: 0, r: 0, w: C, h: R - hh } : { c: 0, r: hh, w: C, h: R - hh };
+  }
+
+  const extraTitles = Math.max(0, nH - 1);
+  const totalContent = extraTitles + nI + nT;
+  if (totalContent === 0) return blocks;
+
+  const minW = Math.max(1, Math.floor(C / 6));
+  const minH = Math.max(1, Math.floor(R / 6));
+
+  let leaves = null;
+  for (let t = 0; t < 90 && !leaves; t++) leaves = partition(region, totalContent, rnd, G, minW, minH);
+  if (!leaves) {
+    leaves = [];
+    const cols = Math.min(totalContent, Math.max(1, Math.floor(region.w / minW)));
+    const rows = Math.ceil(totalContent / cols);
+    const cw = Math.max(1, Math.floor(region.w / cols));
+    const rh = Math.max(1, Math.floor(region.h / rows));
+    for (let i = 0; i < totalContent; i++) {
+      const ci = i % cols, ri = Math.floor(i / cols);
+      leaves.push({
+        c: region.c + ci * cw,
+        r: Math.min(region.r + region.h - 1, region.r + ri * rh),
+        w: ci === cols - 1 ? region.w - ci * cw : cw,
+        h: ri === rows - 1 ? Math.max(1, region.r + region.h - (region.r + ri * rh)) : rh
+      });
+    }
+  }
+
+  const sorted = leaves.map(l => ({ l, k: area(l) * (.78 + rnd() * .44) })).sort((a, b) => b.k - a.k).map(x => x.l);
+  let idx = 0;
+  for (let i = 0; i < nI; i++, idx++) blocks.push(mkImage({ ...sorted[idx] }));
+  for (let i = 0; i < nT; i++, idx++) blocks.push(mkText({ ...sorted[idx] }, rnd));
+  for (let i = 0; i < extraTitles; i++, idx++) {
+    const l = sorted[idx];
+    const th = clamp(Math.min(l.h, Math.max(1, Math.round(R * 0.12))), 1, l.h);
+    blocks.push(mkTitle({ c: l.c, r: l.r, w: l.w, h: th }, rnd, i + 1));
+  }
+
+  return blocks;
+}
+
+/* ---------- Stil „Mutig / Asymmetrisch“: Kandidaten-Platzierung ---------- */
+function genBold(rnd, G) {
+  const { C, R } = G;
+  const asp = G.W / G.H;
+  const nH = state.titles, nI = state.imgs, nT = state.txts;
+  const titles = [], imgs = [], txts = [];
+
+  for (let i = 0; i < nH; i++) {
+    const isMain = i === 0;
+    const minW = Math.max(2, Math.round(C * (isMain ? .58 : .35)));
+    const maxW = isMain ? C : Math.max(minW, Math.round(C * .75));
+    const w = clamp(minW + int(rnd, maxW - minW + 1), 1, C);
+
+    const minH = Math.max(1, Math.round(R * (isMain ? .15 : .08)));
+    const maxH = Math.max(minH, Math.round(R * (isMain ? .32 : .16)));
+    const h = clamp(minH + int(rnd, maxH - minH + 1), 1, R);
+
+    let best = null, bs = 1e9;
+    for (let k = 0; k < 60; k++) {
+      let c = rnd() < .55 ? 0 : int(rnd, C - w + 1);
+      const q = rnd();
+      let row = q < .3 ? 0 : q < .55 ? 1 + int(rnd, Math.max(1, Math.floor(R * .25))) : q < .8 ? R - h : int(rnd, R - h + 1);
+      row = clamp(row, 0, R - h);
+      const b = { c, r: row, w, h };
+      let s = rnd() * .5;
+      for (const o of titles) {
+        s += ov(b, o) * 12;
+        if (aligned(b, o)) s -= .4;
+      }
+      if (s < bs) { bs = s; best = b; }
+    }
+    titles.push(mkTitle(best, rnd, i));
+  }
+
+  if (nI > 0) {
+    const minHW = Math.max(2, Math.round(C * (asp > 1.5 ? .45 : .42)));
+    const maxHW = Math.max(minHW, Math.round(C * (asp < .7 ? .88 : .8)));
+    const minHH = Math.max(2, Math.round(R * (asp < .7 ? .34 : .42)));
+    const maxHH = Math.max(minHH, Math.round(R * (asp > 1.5 ? .85 : .78)));
+
+    const w = clamp(minHW + int(rnd, maxHW - minHW + 1), 1, C);
+    const h = clamp(minHH + int(rnd, maxHH - minHH + 1), 1, R);
+    const allowT = titles.length > 0 && rnd() < .42;
+
+    let best = null, bs = 1e9;
+    for (let k = 0; k < 60; k++) {
+      let c = int(rnd, C - w + 1), row = int(rnd, R - h + 1);
+      if (rnd() < .5) c = rnd() < .5 ? 0 : C - w;
+      if (rnd() < .35) row = rnd() < .5 ? 0 : R - h;
+      const b = { c, r: row, w, h };
+      let s = rnd() * .6;
+      for (const t of titles) {
+        const o = ov(b, t);
+        s += allowT ? (o === 0 ? .25 : o <= area(t) * .45 ? -.7 : o * .5) : o * 2;
+      }
+      if (onEdge(b, G)) s -= .7;
+      if (s < bs) { bs = s; best = b; }
+    }
+    const hero = mkImage(best);
+    hero.bleed = bleedFor(best, rnd, .5, G);
+    imgs.push(hero);
+
+    for (let i = 1; i < nI; i++) {
+      const q = rnd();
+      let bw, bh;
+      const uC = Math.max(2, Math.round(C * .18)), uR = Math.max(2, Math.round(R * .18));
+      if (q < .25)      { bw = uC; bh = clamp(uR + int(rnd, uR + 1), 1, R); }
+      else if (q < .45) { bw = clamp(uC + int(rnd, uC + 1), 1, C); bh = uR; }
+      else              { bw = clamp(uC + int(rnd, uC + 1), 1, C); bh = clamp(uR + int(rnd, uR + 1), 1, R); }
+      while (bw * bh > area(hero) * .6 && (bw > 2 || bh > 2)) {
+        if (bw > 2 && (bw >= bh || bh <= 2)) bw--; else bh--;
+      }
+      let bb = null, sc = 1e9;
+      for (let k = 0; k < 80; k++) {
+        const b = { c: int(rnd, C - bw + 1), r: int(rnd, R - bh + 1), w: bw, h: bh };
+        let s = rnd() * .5;
+        for (const t of titles) s += ov(b, t) * 6;
+        let al = false;
+        for (const o of imgs) {
+          const x = ov(b, o);
+          if (x) { const rr = x / Math.min(area(b), area(o)); s += rr <= .4 ? -.6 : (rr - .4) * 18; }
+          if (aligned(b, o)) al = true;
+        }
+        if (al) s -= .4;
+        if (onEdge(b, G)) s -= .3;
+        if (s < sc) { sc = s; bb = b; }
+      }
+      const im = mkImage(bb);
+      im.bleed = bleedFor(bb, rnd, .3, G);
+      imgs.push(im);
+    }
+  }
+
+  for (let i = 0; i < nT; i++) {
+    const minTW = Math.max(2, Math.round(C * (asp < .75 ? .42 : .2)));
+    const maxTW = Math.max(minTW, Math.round(C * (asp < .75 ? .85 : .45)));
+    const w = clamp(minTW + int(rnd, maxTW - minTW + 1), 1, C);
+
+    const minTH = Math.max(2, Math.round(R * .16));
+    const maxTH = Math.max(minTH, Math.round(R * .38));
+    const h = clamp(minTH + int(rnd, maxTH - minTH + 1), 1, R);
+
+    const allowI = imgs.length > 0 && rnd() < .35;
+    let best = null, bs = 1e9;
+    for (let k = 0; k < 90; k++) {
+      const b = { c: int(rnd, C - w + 1), r: int(rnd, R - h + 1), w, h };
+      let s = rnd() * .4;
+      for (const t of titles) s += ov(b, t) * 9;
+      for (const o of txts) s += ov(b, o) * 8;
+      for (const o of imgs) {
+        const x = ov(b, o);
+        if (x) s += allowI ? (x / area(b) > .6 ? (x / area(b) - .6) * 10 : -.4) : x * 3;
+      }
+      let al = 0;
+      for (const o of [...imgs, ...txts, ...titles]) if (aligned(b, o)) al = 1;
+      s -= al * .5;
+      if (b.c === 0 || b.c + b.w === C) s -= .2;
+      if (s < bs) { bs = s; best = b; }
+    }
+    const t = mkText(best, rnd);
+    t.filled = imgs.some(o => ov(best, o) > 0);
+    txts.push(t);
+  }
+
+  return [...imgs, ...txts, ...titles];
+}
+
+function generate() {
+  const rnd = mulberry(state.seed), G = geom();
+  const blocks = state.style === 'balanced' ? genBalanced(rnd, G) : genBold(rnd, G);
+  number(blocks);
+  state.blocks = blocks;
+}
+
+/* ---------- SVG-Rendering ---------- */
+function label(x, y, t, fs, fill, bg) {
+  const pad = Math.round(fs * 0.35);
+  const bw = t.length * fs * 0.64 + pad * 2;
+  return (bg ? `<rect x="${f(x - pad)}" y="${f(y - pad)}" width="${f(bw)}" height="${f(fs + pad * 2)}" fill="${bg}"/>` : '') +
+    `<text x="${f(x)}" y="${f(y + fs * 0.88)}" font-size="${fs}" letter-spacing="${f(fs * 0.06)}" fill="${fill}">${t}</text>`;
+}
+
+function svgImage(b, G) {
+  const p = px(G, b), n = pad2(b.idx), fill = '#e8e8e5';
+  const ins = Math.round(G.fs * 0.85);
+  return `<g id="Bild-${n}">` +
+    `<rect x="${f(p.x)}" y="${f(p.y)}" width="${f(p.w)}" height="${f(p.h)}" fill="${fill}" stroke="#111" stroke-width="1"/>` +
+    `<line x1="${f(p.x)}" y1="${f(p.y)}" x2="${f(p.x + p.w)}" y2="${f(p.y + p.h)}" stroke="#111" stroke-opacity=".38" stroke-width="1"/>` +
+    `<line x1="${f(p.x + p.w)}" y1="${f(p.y)}" x2="${f(p.x)}" y2="${f(p.y + p.h)}" stroke="#111" stroke-opacity=".38" stroke-width="1"/>` +
+    (p.w > G.fs * 4 && p.h > G.fs * 2 ? label(p.x + ins, p.y + ins, 'BILD ' + n, G.fs, '#111', fill) : '') +
+    `</g>`;
+}
+
+function svgText(b, G) {
+  const p = px(G, b), n = pad2(b.idx), fs = G.fs;
+  const inset = Math.round(fs * (b.filled ? 0.95 : 0.65));
+  let s = `<g id="Text-${n}">`;
+  s += b.filled
+    ? `<rect x="${f(p.x)}" y="${f(p.y)}" width="${f(p.w)}" height="${f(p.h)}" fill="#fff" stroke="#111" stroke-width="1"/>`
+    : `<rect x="${f(p.x)}" y="${f(p.y)}" width="${f(p.w)}" height="${f(p.h)}" fill="none" stroke="#b9b9b4" stroke-width="1" stroke-dasharray="3 3"/>`;
+  s += label(p.x + inset, p.y + inset, 'TEXT ' + n, fs, '#111', null);
+
+  const ytop = p.y + inset + fs + Math.round(fs * 0.9);
+  const avail = p.y + p.h - inset - ytop;
+  if (avail >= 0) {
+    const lines = Math.max(1, Math.min(b.maxLines, Math.floor(avail / G.step) + 1));
+    const iw = p.w - 2 * inset;
+    const minColW = Math.max(360, G.fs * 22);
+    const cols = iw > minColW * 2.4 ? 3 : iw > minColW * 1.4 ? 2 : 1;
+    const gap = Math.max(G.g, Math.round(G.fs * 1.1));
+    const colW = (iw - (cols - 1) * gap) / cols;
+    for (let ci = 0; ci < cols; ci++) {
+      const x0 = p.x + inset + ci * (colW + gap);
+      for (let i = 0; i < lines; i++) {
+        const wf = i === lines - 1 ? b.tails[ci] : .9 + .1 * b.rag[(ci * 12 + i) % 36];
+        const y = ytop + i * G.step;
+        s += `<line x1="${f(x0)}" y1="${f(y)}" x2="${f(x0 + colW * wf)}" y2="${f(y)}" stroke="#111" stroke-width="${G.lineThick}"/>`;
+      }
+    }
+  }
+  return s + `</g>`;
+}
+
+function svgTitle(b, G) {
+  const p = px(G, b), n = b.n, idxStr = pad2(b.idx);
+  const lh = p.h / (n + (n - 1) * .22), gap = lh * .22;
+  const fill = b.rank === 0 ? '#111' : '#333330';
+  let s = `<g id="Titel-${idxStr}">`;
+  for (let i = 0; i < n; i++) {
+    const w = (i === n - 1 && n > 1) ? p.w * b.tail : p.w;
+    s += `<rect x="${f(p.x)}" y="${f(p.y + i * (lh + gap))}" width="${f(w)}" height="${f(lh)}" fill="${fill}"/>`;
+  }
+  if (lh >= G.fs * 1.8 && p.w >= G.fs * 5) {
+    const ins = Math.round(G.fs * 0.8);
+    const lbl = state.titles > 1 ? `TITEL ${idxStr}` : 'TITEL';
+    s += label(p.x + ins, p.y + Math.min(ins, (lh - G.fs) / 2), lbl, G.fs, '#fff', null);
+  }
+  return s + `</g>`;
+}
+
+function buildSVG(withGrid) {
+  const G = geom();
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${G.W}" height="${G.H}" viewBox="0 0 ${G.W} ${G.H}" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">`;
+  s += `<rect id="Artboard" width="${G.W}" height="${G.H}" fill="#fff"/>`;
+  if (withGrid) {
+    s += `<g id="Raster" fill="none" stroke="#ff4f1f" stroke-opacity=".3" stroke-width="1">`;
+    for (let r = 0; r < G.R; r++) for (let c = 0; c < G.C; c++) {
+      const p = px(G, { c, r, w: 1, h: 1 });
+      s += `<rect x="${f(p.x)}" y="${f(p.y)}" width="${f(p.w)}" height="${f(p.h)}"/>`;
+    }
+    s += `</g>`;
+  }
+  const B = state.blocks;
+  B.filter(b => b.type === 'image').forEach(b => s += svgImage(b, G));
+  B.filter(b => b.type === 'text').forEach(b => s += svgText(b, G));
+  B.filter(b => b.type === 'title').forEach(b => s += svgTitle(b, G));
+  return s + `</svg>`;
+}
+
+/* ---------- UI ---------- */
+const board = $('#board'), stage = $('#stage');
+
+function fit() {
+  const svg = board.firstElementChild;
+  if (!svg) return;
+  const G = geom();
+  const pad = innerWidth <= 760 ? 36 : 72;
+  const topReserve = innerWidth <= 760 ? 44 : 56;
+  const sc = Math.max(.05, Math.min((stage.clientWidth - pad * 2) / G.W, (stage.clientHeight - pad * 2 - topReserve) / G.H));
+  svg.style.width = f(G.W * sc) + 'px';
+  svg.style.height = f(G.H * sc) + 'px';
+}
+
+function isGridDefault() {
+  return state.cols === DEFAULT_GRID.cols &&
+    state.rows === DEFAULT_GRID.rows &&
+    state.margin === DEFAULT_GRID.margin;
+}
+
+function ui() {
+  document.querySelectorAll('.fmt').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === state.format));
+  $('#customDim').classList.toggle('hidden', state.format !== 'custom');
+  document.querySelectorAll('.sty').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === state.style));
+  document.querySelectorAll('.step').forEach(st => {
+    const v = state[st.dataset.k];
+    st.querySelector('output').textContent = pad2(v);
+    st.children[0].disabled = v <= +st.dataset.min;
+    st.children[2].disabled = v >= +st.dataset.max;
+  });
+
+  const { W, H } = getDimensions();
+  const maxMargin = Math.max(0, Math.floor(Math.min(W, H) * 0.42));
+  const m = clamp(state.margin, 0, maxMargin);
+  $('#rngMargin').max = Math.max(20, maxMargin);
+  $('#rngMargin').value = m;
+  if (document.activeElement !== $('#inpMargin')) $('#inpMargin').value = m;
+
+  $('#resetGrid').disabled = isGridDefault();
+  $('#gridLbl').textContent = `${state.cols} × ${state.rows} Raster einblenden`;
+  $('#chkGrid').checked = state.grid;
+  $('#seed').textContent = hex(state.seed);
+  $('#back').disabled = histIdx <= 0;
+  $('#fwd').disabled = histIdx < 0 || histIdx >= history.length - 1;
+
+  const ratio = formatRatio(W, H);
+  const pos = histIdx >= 0 ? ` · ${histIdx + 1}/${history.length}` : '';
+  $('#tag').innerHTML = `<b>${ratio}</b> · ${W} × ${H} px · ${state.cols}×${state.rows} · Rand ${m}px${pos}`;
+}
+
+function update(regen = true, record = true) {
+  if (regen) generate();
+  if (record) recordHistory();
+  board.innerHTML = buildSVG(state.grid);
+  fit();
+  ui();
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 1600);
+}
+
+function roll() {
+  state.seed = newSeed();
+  update(true, true);
+}
+function resetGrid() {
+  if (isGridDefault()) return;
+  state.cols = DEFAULT_GRID.cols;
+  state.rows = DEFAULT_GRID.rows;
+  state.margin = DEFAULT_GRID.margin;
+  update(true, true);
+  toast('RASTER ZURÜCKGESETZT (12×12 · 50PX)');
+}
+function back() {
+  if (histIdx <= 0) return toast('KEIN FRÜHERER ENTWURF');
+  histIdx--;
+  applySnapshot(history[histIdx]);
+  update(true, false);
+  toast(`ENTWURF ${histIdx + 1}/${history.length}`);
+}
+function fwd() {
+  if (histIdx < 0 || histIdx >= history.length - 1) return toast('KEIN NÄCHSTER ENTWURF');
+  histIdx++;
+  applySnapshot(history[histIdx]);
+  update(true, false);
+  toast(`ENTWURF ${histIdx + 1}/${history.length}`);
+}
+
+function exportSVG() {
+  const { W, H } = getDimensions();
+  const ratioSlug = formatRatio(W, H).replace(':', 'x');
+  const svg = '<?xml version="1.0" encoding="UTF-8"?>\n' + buildSVG(false);
+  const blob = new Blob([svg], { type: 'image/svg+xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `zufalls-raster_${ratioSlug}_${W}x${H}_${hex(state.seed)}.svg`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('SVG GESPEICHERT');
+}
+
+const fbox = $('#formats');
+for (const [k, v] of Object.entries(FORMATS)) {
+  const m = Math.max(v.w, v.h);
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'fmt'; b.dataset.k = k;
+  const iconStyle = k === 'custom'
+    ? 'width:18px;height:18px;border-style:dashed'
+    : `width:${Math.round(v.w / m * 20)}px;height:${Math.round(v.h / m * 20)}px`;
+  b.innerHTML = `<span class="icw"><span class="ic" style="${iconStyle}"></span></span><b>${v.label}</b>`;
+  b.addEventListener('click', () => { state.format = k; update(true, true); });
+  fbox.appendChild(b);
+}
+
+const onCustomInput = () => {
+  state.customW = clamp(parseInt($('#inpW').value, 10) || 1000, 200, 6000);
+  state.customH = clamp(parseInt($('#inpH').value, 10) || 1000, 200, 6000);
+  update(true, true);
+};
+$('#inpW').addEventListener('change', () => { $('#inpW').value = clamp(parseInt($('#inpW').value, 10) || 1000, 200, 6000); onCustomInput(); });
+$('#inpH').addEventListener('change', () => { $('#inpH').value = clamp(parseInt($('#inpH').value, 10) || 1000, 200, 6000); onCustomInput(); });
+$('#inpW').addEventListener('input', onCustomInput);
+$('#inpH').addEventListener('input', onCustomInput);
+
+$('#rngMargin').addEventListener('input', e => {
+  state.margin = parseInt(e.target.value, 10) || 0;
+  $('#inpMargin').value = state.margin;
+  update(true, true);
+});
+$('#inpMargin').addEventListener('input', e => {
+  const raw = parseInt(e.target.value, 10);
+  if (Number.isNaN(raw)) return;
+  const { W, H } = getDimensions();
+  const maxMargin = Math.max(0, Math.floor(Math.min(W, H) * 0.42));
+  state.margin = clamp(raw, 0, maxMargin);
+  $('#rngMargin').value = state.margin;
+  update(true, true);
+});
+$('#inpMargin').addEventListener('change', e => {
+  const { W, H } = getDimensions();
+  const maxMargin = Math.max(0, Math.floor(Math.min(W, H) * 0.42));
+  state.margin = clamp(parseInt(e.target.value, 10) || 0, 0, maxMargin);
+  e.target.value = state.margin;
+  $('#rngMargin').value = state.margin;
+  update(true, true);
+});
+
+$('#resetGrid').addEventListener('click', resetGrid);
+document.querySelectorAll('.sty').forEach(b => b.addEventListener('click', () => { state.style = b.dataset.s; update(true, true); }));
+document.querySelectorAll('.step').forEach(st => st.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  state[st.dataset.k] = clamp(state[st.dataset.k] + +b.dataset.d, +st.dataset.min, +st.dataset.max);
+  update(true, true);
+}));
+$('#chkGrid').addEventListener('change', e => { state.grid = e.target.checked; update(false, false); });
+$('#roll').addEventListener('click', roll);
+$('#back').addEventListener('click', back);
+$('#fwd').addEventListener('click', fwd);
+$('#export').addEventListener('click', exportSVG);
+
+const isInteractiveFocus = () => {
+  const el = document.activeElement;
+  return el && (el.type === 'checkbox' || el.tagName === 'INPUT');
+};
+document.addEventListener('keydown', e => {
+  if (isInteractiveFocus()) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!e.repeat) roll();
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault(); back();
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault(); fwd();
+  }
+});
+document.addEventListener('keyup', e => {
+  if (e.code === 'Space' && !isInteractiveFocus()) e.preventDefault();
+});
+
+new ResizeObserver(fit).observe(stage);
+state.seed = newSeed();
+update(true, true);
+</script>
+</body>
+</html>
